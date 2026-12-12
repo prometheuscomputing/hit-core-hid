@@ -1,25 +1,39 @@
 package gov.nist.hit.core.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import gov.nist.auth.hit.core.domain.Account;
+import gov.nist.hit.core.domain.CFTestStepGroup;
 import gov.nist.hit.core.domain.Domain;
+import gov.nist.hit.core.domain.TestCase;
+import gov.nist.hit.core.domain.TestCaseGroup;
 import gov.nist.hit.core.domain.TestScope;
+import gov.nist.hit.core.domain.TestStep;
 import gov.nist.hit.core.repo.AppInfoRepository;
 import gov.nist.hit.core.repo.CFTestPlanRepository;
 import gov.nist.hit.core.repo.CFTestStepGroupRepository;
 import gov.nist.hit.core.repo.CFTestStepRepository;
+import gov.nist.hit.core.repo.CoConstraintsRepository;
 import gov.nist.hit.core.repo.ConstraintsRepository;
+import gov.nist.hit.core.repo.SlicingsRepository;
+import gov.nist.hit.core.repo.ValueSetBindingsRepository;
 import gov.nist.hit.core.repo.DocumentRepository;
 import gov.nist.hit.core.repo.DomainRepository;
 import gov.nist.hit.core.repo.IntegrationProfileRepository;
 import gov.nist.hit.core.repo.MessageRepository;
 import gov.nist.hit.core.repo.TestCaseDocumentationRepository;
+import gov.nist.hit.core.repo.TestCaseExecutionDataRepository;
+import gov.nist.hit.core.repo.TestCaseExecutionRepository;
+import gov.nist.hit.core.repo.TestCaseGroupRepository;
+import gov.nist.hit.core.repo.TestCaseRepository;
 import gov.nist.hit.core.repo.TestPlanRepository;
 import gov.nist.hit.core.repo.TestStepRepository;
 import gov.nist.hit.core.repo.TransportFormsRepository;
@@ -73,6 +87,20 @@ public class DomainServiceImpl implements DomainService {
 
 	@Autowired
 	protected TestStepRepository testStepRepository;
+	@Autowired
+	protected TestCaseRepository testCaseRepository;
+	@Autowired
+	protected CoConstraintsRepository coConstraintsRepository;
+	@Autowired
+	protected SlicingsRepository slicingsRepository;
+	@Autowired
+	protected ValueSetBindingsRepository valueSetBindingsRepository;
+	@Autowired
+	protected TestCaseExecutionRepository testCaseExecutionRepository;
+	@Autowired
+	protected TestCaseExecutionDataRepository testCaseExecutionDataRepository;
+	@Autowired
+	protected TestCaseGroupRepository testCaseGroupRepository;
 
 	@Autowired
 	protected TestCaseDocumentationRepository testCaseDocumentationRepository;
@@ -119,26 +147,88 @@ public class DomainServiceImpl implements DomainService {
 		return domainRepo.findOne(id);
 	}
 
+	/**
+	 * Deletes a tool scope with everything in it, or nothing: one transaction, so a
+	 * delete that cannot finish leaves the scope as it was.
+	 */
 	@Override
+	@Transactional(value = "transactionManager")
 	public void delete(Domain domain) {
 		String d = domain.getDomain();
-		
-		//remove all cb test plan and their artifacts
-//		testPlanService.deleteAllByDomain(d);
-		testPlanRepository.deleteByDomain(d);
-		
-		//remove all cf test plan and their artifacts
-//		cfTestPlanService.deleteAllByDomain(d);
-		cfTestPlanRepository.deleteByDomain(d);
-		
+
+		// Runs that users have in progress refer to the test cases of the scope.
+		// They are read first and deleted by id: a bulk delete with a subquery locks every
+		// test case of every scope until this transaction ends.
+		testCaseExecutionDataRepository.delete(testCaseExecutionDataRepository.getAllByExecutionDomain(d));
+		testCaseExecutionDataRepository.delete(testCaseExecutionDataRepository.getAllByFieldDomain(d));
+		testCaseExecutionDataRepository.flush();
+		testCaseExecutionRepository.delete(testCaseExecutionRepository.getAllByDomain(d));
+		testCaseExecutionRepository.flush();
+
+		// Plans are deleted as entities so that their groups, cases, steps and test
+		// contexts go with them. A bulk delete by domain removes only the plan rows;
+		// the contexts it leaves behind still point at the value set library and the
+		// constraints of the scope, and the deletes below are then refused.
+		testPlanService.deleteAllByDomain(d);
+		cfTestPlanService.deleteAllByDomain(d);
+		deleteContentWithoutPlan(d);
+		domainRepo.flush();
+
 
 		vocabularyLibraryRepository.deleteByDomain(d);
 		constraintsRepository.deleteByDomain(d);
+		coConstraintsRepository.deleteByDomain(d);
+		slicingsRepository.deleteByDomain(d);
+		valueSetBindingsRepository.deleteByDomain(d);
+		testCaseDocumentationRepository.deleteByDomain(d);
 		integrationProfileRepository.deleteByDomain(d);
 		transportFormsRepository.deleteByDomain(d);
 		documentRepository.deleteByDomain(d);
 				
 		domainRepo.delete(domain);
+	}
+
+	/**
+	 * Groups, cases and steps of the scope that no plan owns. A scope delete that
+	 * stopped half-way before it became transactional left such rows, and they keep
+	 * the scope from being deleted. Only the top of each tree is deleted, the rest
+	 * goes by cascade: deleting a child while its parent is loaded is undone by the
+	 * parent's cascade.
+	 */
+	private void deleteContentWithoutPlan(String d) {
+		List<TestCaseGroup> groups = testCaseGroupRepository.getAllByDomain(d);
+		Set<Long> nested = new HashSet<Long>();
+		for (TestCaseGroup g : groups) {
+			for (TestCaseGroup child : g.getTestCaseGroups()) {
+				nested.add(child.getId());
+			}
+		}
+		for (TestCaseGroup g : groups) {
+			if (!nested.contains(g.getId())) {
+				testCaseGroupRepository.delete(g);
+			}
+		}
+		testCaseGroupRepository.flush();
+
+		testCaseRepository.delete(testCaseRepository.getAllByDomain(d));
+		testCaseRepository.flush();
+
+		List<CFTestStepGroup> stepGroups = cfTestSteGroupRepository.getAllByDomain(d);
+		nested.clear();
+		for (CFTestStepGroup g : stepGroups) {
+			for (CFTestStepGroup child : g.getTestStepGroups()) {
+				nested.add(child.getId());
+			}
+		}
+		for (CFTestStepGroup g : stepGroups) {
+			if (!nested.contains(g.getId())) {
+				cfTestSteGroupRepository.delete(g);
+			}
+		}
+		cfTestSteGroupRepository.flush();
+
+		testStepRepository.delete(testStepRepository.getAllByDomain(d));
+		testStepRepository.flush();
 	}
 
 	@Override

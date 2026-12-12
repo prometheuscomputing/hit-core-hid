@@ -12,6 +12,8 @@
 
 package gov.nist.hit.core.repo;
 
+import java.util.List;
+
 import gov.nist.hit.core.domain.TestCaseExecution;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -26,5 +28,9 @@ public interface TestCaseExecutionRepository extends JpaRepository<TestCaseExecu
 
   @Query("delete TestCaseExecution tce where tce.userId = :id")
   public void deleteTestCaseExecutionFromUserId(@Param("id") Long id);
+
+  /** Runs in progress of the test cases of a tool scope. */
+  @Query("select tce from TestCaseExecution tce where tce.testCase.domain = :domain")
+  public List<TestCaseExecution> getAllByDomain(@Param("domain") String domain);
 
 }

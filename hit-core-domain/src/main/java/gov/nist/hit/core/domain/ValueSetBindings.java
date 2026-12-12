@@ -7,6 +7,7 @@ import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
 import javax.persistence.Table;
 import javax.validation.constraints.NotNull;
 
@@ -15,7 +16,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import gov.nist.hit.core.domain.ValidationArtifact;
 
 @Entity
-@Table(name = "ValueSetBindings")
+// The tool scope delete removes these rows by domain. Without the index that reads and locks the whole table.
+@Table(name = "ValueSetBindings", indexes = {@Index(name = "idx_valuesetbindings_domain", columnList = "domain")})
 public class ValueSetBindings extends ValidationArtifact implements Serializable {
 
 

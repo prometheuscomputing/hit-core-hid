@@ -7,10 +7,14 @@ import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Table;
 import javax.validation.constraints.NotNull;
 
 
 @Entity
+// The tool scope delete removes these rows by domain. Without the index that reads and locks the whole table.
+@Table(indexes = {@Index(name = "idx_transportforms_domain", columnList = "domain")})
 public class TransportForms extends TestResource {
 
   private static final long serialVersionUID = 8805967508478985159L;

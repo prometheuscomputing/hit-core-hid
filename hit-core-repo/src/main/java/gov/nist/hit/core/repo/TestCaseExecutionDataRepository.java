@@ -12,6 +12,8 @@
 
 package gov.nist.hit.core.repo;
 
+import java.util.List;
+
 import gov.nist.hit.core.domain.TestCaseExecutionData;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -20,4 +22,13 @@ import org.springframework.data.repository.query.Param;
 public interface TestCaseExecutionDataRepository extends JpaRepository<TestCaseExecutionData, Long> {
   @Query("select tced from TestCaseExecutionData tced where tced.testStepFieldPair.id = :testStepFieldPairId and tced.testCaseExecution.id = :testCaseExecutionId")
   public TestCaseExecutionData getTestCaseExecutionDataFromTestStepFieldPairIdAndTestCaseExecutionId(@Param("testStepFieldPairId") Long testStepFieldPairId,@Param("testCaseExecutionId") Long testCaseExecutionId);
+
+  /** Data captured by runs of the test cases of a tool scope. */
+  @Query("select tced from TestCaseExecutionData tced where tced.testCaseExecution.testCase.domain = :domain")
+  public List<TestCaseExecutionData> getAllByExecutionDomain(@Param("domain") String domain);
+
+  /** Data captured for a field of a step of a tool scope, whichever run it belongs to. */
+  @Query("select tced from TestCaseExecutionData tced where tced.testStepFieldPair.testStep.domain = :domain")
+  public List<TestCaseExecutionData> getAllByFieldDomain(@Param("domain") String domain);
+
 }

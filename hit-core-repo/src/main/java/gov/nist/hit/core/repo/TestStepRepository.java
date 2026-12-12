@@ -61,4 +61,7 @@ public interface TestStepRepository extends JpaRepository<TestStep, Long> {
   @Query("select ts.updateDate from TestStep ts where ts.id = :id")
   public Date getUpdateDate(@Param("id") Long id);
 
+  @Query("select ts from TestStep ts where ts.domain = :domain")
+  public List<TestStep> getAllByDomain(@Param("domain") String domain);
+
 }

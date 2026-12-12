@@ -44,4 +44,7 @@ public interface TestCaseGroupRepository extends JpaRepository<TestCaseGroup, Lo
   @Query("select testCaseGroup from TestCaseGroup testCaseGroup where testCaseGroup.preloaded = true")
   public  List<TestCaseGroup>  getAllPreloaded();
 
+  @Query("select tcg from TestCaseGroup tcg where tcg.domain = :domain")
+  public List<TestCaseGroup> getAllByDomain(@Param("domain") String domain);
+
 }

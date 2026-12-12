@@ -39,5 +39,10 @@ public interface TestCaseDocumentationRepository
 	@Transactional(value = "transactionManager")
 	@Query("delete from TestCaseDocumentation tcd where tcd.preloaded = true")
 	public void deletePreloaded();
-  
+
+  @Modifying
+  @Transactional(value = "transactionManager")
+  @Query("delete from TestCaseDocumentation tcd where tcd.domain = :domain")
+  public void deleteByDomain(@Param("domain") String domain);
+
 }

@@ -7,13 +7,15 @@ import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
 import javax.persistence.Table;
 import javax.validation.constraints.NotNull;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
-@Table(name = "VocabularyLibrary")
+// The tool scope delete removes these rows by domain. Without the index that reads and locks the whole table.
+@Table(name = "VocabularyLibrary", indexes = {@Index(name = "idx_vocabularylibrary_domain", columnList = "domain")})
 public class VocabularyLibrary extends ValidationArtifact implements Serializable {
 
 

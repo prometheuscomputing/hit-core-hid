@@ -13,6 +13,7 @@
 package gov.nist.hit.core.repo;
 
 import java.util.Date;
+import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -40,5 +41,8 @@ public interface CFTestStepGroupRepository extends JpaRepository<CFTestStepGroup
   
   @Query("select cftg.updateDate from CFTestStepGroup cftg where cftg.id = :id")
   public Date getUpdateDate(@Param("id") Long id);
+
+  @Query("select tsg from CFTestStepGroup tsg where tsg.domain = :domain")
+  public List<CFTestStepGroup> getAllByDomain(@Param("domain") String domain);
 
 }
