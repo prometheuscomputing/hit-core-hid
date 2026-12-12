@@ -10,14 +10,20 @@ import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
 import javax.persistence.PrePersist;
 import javax.persistence.PreUpdate;
+import javax.persistence.Table;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
+// Every validation and every clear of test records reads this table by user and test step.
+// Without the index each of those reads scans the whole table. Same name and columns as the
+// index the production database has had since 2026-10-01, so the schema update leaves that one alone.
+@Table(indexes = {@Index(name = "idx_report_user_step", columnList = "userId, testStepId")})
 public class TestStepValidationReport implements Serializable {
 
   private static final long serialVersionUID = 1L;
