@@ -15,6 +15,8 @@ import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Table;
 
 import io.swagger.annotations.ApiModel;
 
@@ -22,6 +24,8 @@ import io.swagger.annotations.ApiModel;
  * @author Harold Affo (NIST)
  */
 @Entity
+// The tool scope delete removes these rows by domain. Without the index that reads and locks the whole table.
+@Table(indexes = {@Index(name = "idx_document_domain", columnList = "domain")})
 @ApiModel(value = "Document", description = "Data Model representing a document")
 public class Document extends TestResource {
 

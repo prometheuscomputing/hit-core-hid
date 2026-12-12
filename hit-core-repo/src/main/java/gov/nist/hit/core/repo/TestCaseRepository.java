@@ -43,4 +43,8 @@ public interface TestCaseRepository extends JpaRepository<TestCase, Long> {
   
   @Query("select testCase from TestCase testCase where testCase.preloaded = true")
   public  List<TestCase>  getAllPreloaded();
+
+  @Query("select tc from TestCase tc where tc.domain = :domain")
+  public List<TestCase> getAllByDomain(@Param("domain") String domain);
+
 }

@@ -23,11 +23,15 @@ import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
+import javax.persistence.Index;
+import javax.persistence.Table;
 import javax.persistence.Transient;
 import javax.validation.constraints.NotNull;
 
 
 @Entity
+// The tool scope delete removes these rows by domain. Without the index that reads and locks the whole table.
+@Table(indexes = {@Index(name = "idx_testcasedocumentation_domain", columnList = "domain")})
 public class TestCaseDocumentation extends TestResource {
 
 

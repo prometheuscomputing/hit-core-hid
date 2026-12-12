@@ -13,6 +13,7 @@
 package gov.nist.hit.core.api;
 
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,7 @@ import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -80,6 +82,9 @@ public class TestCaseValidationReportController {
 
 	@Autowired
 	private TestCaseService testCaseService;
+
+	@Autowired
+	private TestStepValidationReportService testStepValidationReportService;
 
 	@Autowired
 	private AccountService accountService;
@@ -159,8 +164,48 @@ public class TestCaseValidationReportController {
 		Long userId = SessionContext.getCurrentUserId(request.getSession(false));
 		if (userId == null || accountService.findOne(userId) == null)
 			throw new ValidationReportException("Invalid user credentials");
-		testCaseValidationReportService.deleteByTestCaseAndUser(userId, testCaseId);
+		try {
+			testCaseValidationReportService.deleteByTestCaseAndUser(userId, testCaseId);
+		} catch (OptimisticLockingFailureException e) {
+			// The UI clears the previous test case and its last test step in parallel; whichever
+			// request commits second finds rows already gone. Whatever is left is removed below.
+			logger.info("Records for testcase " + testCaseId + " collided with a concurrent clear, retrying one by one");
+		}
+		Set<Long> retried = new HashSet<Long>();
+		for (TestStepValidationReport report : remainingReports(userId, testCaseId)) {
+			retried.add(report.getId());
+			try {
+				testStepValidationReportService.delete(report.getId());
+			} catch (OptimisticLockingFailureException e) {
+				logger.info("Report " + report.getId() + " was already cleared by a concurrent request");
+			}
+		}
+		// Only a report this call tried to remove counts as a failure. One the user stored in the
+		// meantime (a validation that was still running) belongs to the next run.
+		int left = 0;
+		for (TestStepValidationReport report : remainingReports(userId, testCaseId)) {
+			if (retried.contains(report.getId())) {
+				left++;
+			}
+		}
+		if (left > 0) {
+			throw new ValidationReportException("Could not clear " + left + " record(s) for testcase " + testCaseId);
+		}
 		return true;
+	}
+
+	private List<TestStepValidationReport> remainingReports(Long userId, Long testCaseId) {
+		List<TestStepValidationReport> out = new ArrayList<TestStepValidationReport>();
+		TestCase testCase = testCaseService.findOne(testCaseId);
+		if (testCase != null && testCase.getTestSteps() != null) {
+			for (TestStep testStep : testCase.getTestSteps()) {
+				List<TestStepValidationReport> reports = testStepValidationReportService.findAllByTestStepAndUser(testStep.getId(), userId);
+				if (reports != null) {
+					out.addAll(reports);
+				}
+			}
+		}
+		return out;
 	}
 	
 	
